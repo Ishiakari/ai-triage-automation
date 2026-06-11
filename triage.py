@@ -1,8 +1,10 @@
 import os
+import time
 from typing import Literal
 from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
+from google.genai.errors import APIError, ServerError
 
 # 1. Define the structured data schema using Pydantic
 class EmailTriage(BaseModel):
@@ -70,16 +72,26 @@ Can I drop by the IT office later to pick up a spare one? Thanks.
 # Process the simulated incoming tickets
 for i, email in enumerate([incoming_email_1, incoming_email_2], 1):
     print(f"\n--- Processing Email #{i} ---")
-    result = triage_email(email)
     
-    # Access the clean, structured fields directly in Python
-    print(f"Category:  {result.category}")
-    print(f"Priority:  {result.priority}")
-    print(f"Summary:   {result.summary}")
-    print(f"Next Step: {result.suggested_initial_step}")
-    
-    # Programmatic routing based on the AI's structural decision
-    if result.priority in ["High", "Critical"]:
-        print("🚨 ACTION TAKEN: Alert sent to IT Slack channel and escalated to on-duty engineer.")
-    else:
-        print("📋 ACTION TAKEN: Logged into lower-priority support queue.")
+    try:
+        result = triage_email(email)
+        
+        # Access the clean, structured fields directly in Python
+        print(f"Category:  {result.category}")
+        print(f"Priority:  {result.priority}")
+        print(f"Summary:   {result.summary}")
+        print(f"Next Step: {result.suggested_initial_step}")
+        
+        # Programmatic routing based on the AI's structural decision
+        if result.priority in ["High", "Critical"]:
+            print("🚨 ACTION TAKEN: Alert sent to IT Slack channel and escalated to on-duty engineer.")
+        else:
+            print("📋 ACTION TAKEN: Logged into lower-priority support queue.")
+            
+    except (ServerError, APIError) as e:
+        print(f"⚠️ AUTOMATION WARNING: Server temporarily unavailable for Email #{i}.")
+        print(f"Details: {e}")
+        print("⏭️ SYSTEM ACTION: Skipping this item to prevent pipeline crash. Will retry on next cycle.")
+        
+    # Give the API a small break (2 seconds) between calls to prevent rate limiting / spikes
+    time.sleep(2.0)
