@@ -1,0 +1,6 @@
+# Ignore the virtual environment
+venv/
+.venv/
+
+# Ignore local environment variables if you add them later
+.env
